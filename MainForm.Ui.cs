@@ -347,14 +347,19 @@ public partial class MainForm : Form
     private void ShowTabImmediate(int idx)
     {
         if (idx < 0 || idx >= _pages.Length) return;
-        _tabIndex = idx;
-        for (int i = 0; i < _pages.Length; i++)
-            _pages[i].Visible = i == idx;
-        _underlineCurrent = Rectangle.Empty; // 下次重绘时按新 Tab 落位，跳过动画
-        _animT = 1f;
-        tabHeader.Invalidate();
-        RefreshRunCard(); // 与 TabHeader_Click 保持一致，主按钮跟随 Tab
-        SyncHotkeyUI();   // 热键下拉框/标签同步跟随 Tab
+        SuspendLayout();
+        try
+        {
+            _tabIndex = idx;
+            for (int i = 0; i < _pages.Length; i++)
+                _pages[i].Visible = i == idx;
+            _underlineCurrent = Rectangle.Empty; // 下次重绘时按新 Tab 落位，跳过动画
+            _animT = 1f;
+            tabHeader.Invalidate();
+            RefreshRunCard(); // 与 TabHeader_Click 保持一致，主按钮跟随 Tab
+            SyncHotkeyUI();   // 热键下拉框/标签同步跟随 Tab
+        }
+        finally { ResumeLayout(performLayout: true); }
     }
 
     private void TabHeader_Click(object? sender, MouseEventArgs e)
@@ -367,16 +372,22 @@ public partial class MainForm : Form
         _animFrom = from;
         _animTo = UnderlineOf(idx);
         if (_animFrom.IsEmpty || _animTo.IsEmpty) return;
-        _tabIndex = idx;
-        _animT = 0f;
-        _underlineCurrent = from;
-        _tabAnimTimer.Start();
+        SuspendLayout();
+        try
+        {
+            _tabIndex = idx;
+            _animT = 0f;
+            _underlineCurrent = from;
+            _tabAnimTimer.Start();
 
-        for (int i = 0; i < _pages.Length; i++)
-            _pages[i].Visible = i == idx;
-        tabHeader.Invalidate();
-        RefreshRunCard(); // 主按钮与"当前控制"标识跟随 Tab 切换
-        SyncHotkeyUI();   // 热键下拉框跟随 Tab
+            for (int i = 0; i < _pages.Length; i++)
+                _pages[i].Visible = i == idx;
+            tabHeader.Invalidate();
+            RefreshRunCard(); // 主按钮与"当前控制"标识跟随 Tab 切换
+            SyncHotkeyUI();   // 热键下拉框跟随 Tab
+        }
+        finally { ResumeLayout(performLayout: true); }
+
     }
 
     private void TabAnim_Tick(object? sender, EventArgs e)

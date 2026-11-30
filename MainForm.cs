@@ -11,6 +11,7 @@ public partial class MainForm : Form
     private const int HOTKEY_ID_PLAY = 4;   // 回放热键
     private const int WM_SETCURSOR = 0x0020; // 光标形状：禁用控件收不到鼠标消息，靠窗体补「禁止」光标
     private const int HTCLIENT = 1;
+    private const int WS_EX_COMPOSITED = 0x02000000; // 整窗合成绘制：消除切页时自绘控件的残影/闪烁
     // 取值范围统一放在 Limits：配置加载时套用同一套上下限
     private const int MinMs = Limits.MsMin;
     private const int MaxMs = Limits.MsMax;
@@ -116,6 +117,21 @@ public partial class MainForm : Form
     // 整窗背景渐变：顶部 12% 主题色(#E8F2FF) → 一半高度处纯白，下半纯白。
     // 各大容器设为透明，透出这张图；控件本身仍是白底卡片，文字颜色不动。
     private Bitmap? _background;
+
+    /// <summary>
+    /// 整窗离屏合成：三个页面叠放、每页约 40 个自绘子控件，切页时若逐条 WM_PAINT
+    /// 会露出「旧页还没擦掉、新页已开始画」的中间态（残影/闪），集中重绘那一帧就是掉帧。
+    /// 开启后系统把整个窗口树合成完再一次性提交，切页只看到最终画面。
+    /// </summary>
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            CreateParams cp = base.CreateParams;
+            cp.ExStyle |= WS_EX_COMPOSITED;
+            return cp;
+        }
+    }
 
     public MainForm()
     {
