@@ -7,15 +7,7 @@ public partial class MainForm : Form
     /// <summary>调试入口：--screenshot 切页。index 与 TabTitles 下标一致。</summary>
     internal void DebugShowTab(int index)
     {
-        if (index < 0 || index >= _pages.Length) return;
-        _tabIndex = index;
-        for (int i = 0; i < _pages.Length; i++)
-            _pages[i].Visible = i == index;
-        _underlineCurrent = Rectangle.Empty; // 下次重绘时按新 Tab 重新落位，跳过动画
-        _animT = 1f;
-        tabHeader.Invalidate();
-        RefreshRunCard(); // 与 TabHeader_Click 保持一致，主按钮跟随 Tab
-        SyncHotkeyUI();   // 热键下拉框/标签同步跟随 Tab
+        ShowTabImmediate(index);
     }
 
     /// <summary>调试入口：--mouselayout 打印鼠标页各控件实际边界，核对行内排布。</summary>

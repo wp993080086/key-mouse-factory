@@ -4,16 +4,20 @@ using System.Text.Json.Serialization;
 
 namespace KeyMouseFactory;
 
-/// <summary>录制点：t=相对开始的毫秒，k=事件类型，x/y=物理屏幕坐标。</summary>
+/// <summary>
+/// 录制点：t=相对开始的毫秒，k=事件类型，x/y=物理屏幕坐标，v=键盘虚拟键码。
+/// 鼠标点的 V 为 0，键盘点不用 X/Y——两种点共用一种结构，省掉一份异构列表。
+/// </summary>
 public struct RecordPoint
 {
     [JsonPropertyName("t")] public int T { get; set; }
     [JsonPropertyName("k")] public int K { get; set; }
     [JsonPropertyName("x")] public int X { get; set; }
     [JsonPropertyName("y")] public int Y { get; set; }
+    [JsonPropertyName("v")] public int V { get; set; }
 }
 
-/// <summary>事件类型取值（与 RecordPoint.K 对应）。滚轮本期不录，预留 7/8。</summary>
+/// <summary>事件类型取值（与 RecordPoint.K 对应）。滚轮本期不录，预留 9/10。</summary>
 public static class RecordKind
 {
     public const int Move = 0;
@@ -23,6 +27,8 @@ public static class RecordKind
     public const int RightUp = 4;
     public const int MiddleDown = 5;
     public const int MiddleUp = 6;
+    public const int KeyDown = 7;
+    public const int KeyUp = 8;
 }
 
 /// <summary>录制时的虚拟桌面快照，用于回放前的分辨率变化提示。</summary>
@@ -49,10 +55,13 @@ public class RecordProfile
     public string Summary => $"总时长 {DurationMs / 1000.0:0.0}s";
 }
 
-/// <summary>recordings.json 的根结构。<c>version</c> 预留：将来加滚轮/键盘事件时按版本升级。</summary>
+/// <summary>
+/// recordings.json 的根结构。version=1 只有鼠标点；v1.5.0 加键盘事件升到 2，
+/// 读取时不按版本分支——旧文件的点没有键盘类型，照常回放即可。
+/// </summary>
 public class RecordFile
 {
-    [JsonPropertyName("version")] public int Version { get; set; } = 1;
+    [JsonPropertyName("version")] public int Version { get; set; } = 2;
     [JsonPropertyName("profiles")] public List<RecordProfile> Profiles { get; set; } = new();
 }
 

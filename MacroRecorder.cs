@@ -19,6 +19,8 @@ internal sealed class MacroRecorder : IDisposable
     private readonly object _sync = new();
     private readonly Stopwatch _sw = new();
     private MouseHook? _hook;
+    private KeyboardHook? _keyHook;
+    private HashSet<int> _ignoredVks = new();                         // 四个程序热键：录进去回放会再触发自己的热键
     private Rectangle _exclude;                                       // 悬浮条区域：落在里面的事件整块丢弃
     private int _lastX, _lastY, _lastT = -1;
     private volatile bool _limitReached;
@@ -30,12 +32,14 @@ internal sealed class MacroRecorder : IDisposable
 
     public long ElapsedMs => _sw.ElapsedMilliseconds;
 
-    public void Start(Rectangle excludeBounds)
+    /// <summary>开始录制。ignoredVks 传当前四个热键的 VK：录制时按键照常放行，只是不写进轨迹。</summary>
+    public void Start(Rectangle excludeBounds, IEnumerable<int> ignoredVks)
     {
         StopHook();
         lock (_sync) _points.Clear();
         _lastT = -1;
         _limitReached = false;
+        _ignoredVks = new HashSet<int>(ignoredVks);
         // 外扩 4px 覆盖边缘命中与采样抖动，避免录进悬浮条自身的轨迹
         _exclude = Rectangle.Inflate(excludeBounds, 4, 4);
         _sw.Restart();
@@ -43,6 +47,11 @@ internal sealed class MacroRecorder : IDisposable
         _hook = new MouseHook();
         _hook.Raw += OnRaw;
         _hook.Install();
+        // 键盘钩子只订阅不拦截：录制期间物理键照常进游戏，回调同样只做追加
+        _keyHook = new KeyboardHook();
+        _keyHook.KeyDown += vk => OnKey(vk, down: true);
+        _keyHook.KeyUp += vk => OnKey(vk, down: false);
+        _keyHook.Install();
         Running = true;
     }
 
@@ -76,6 +85,33 @@ internal sealed class MacroRecorder : IDisposable
     {
         _hook?.Dispose();
         _hook = null;
+        _keyHook?.Dispose();
+        _keyHook = null;
+    }
+
+    /// <summary>键盘钩子回调（UI 线程）：与鼠标同构——宽限期、热键排除、触顶快路径、锁内追加。</summary>
+    private void OnKey(int vk, bool down)
+    {
+        if (!Running) return;
+        int t = (int)_sw.ElapsedMilliseconds;
+        if (t < GraceMs) return;
+        if (_ignoredVks.Contains(vk)) return;
+        if (_limitReached) return;
+
+        lock (_sync)
+        {
+            if (_points.Count >= MaxPoints || t >= MaxDurationMs)
+            {
+                _limitReached = true;
+                return;
+            }
+            _points.Add(new RecordPoint
+            {
+                T = t,
+                K = down ? RecordKind.KeyDown : RecordKind.KeyUp,
+                V = vk
+            });
+        }
     }
 
     public void Dispose() => StopHook();

@@ -17,7 +17,7 @@ dotnet publish -c Release -r win-x64 ^
   -p:EnableCompressionInSingleFile=true
 ```
 
-产物位于 `bin/Release/net8.0-windows/win-x64/publish/key-mouse-factory.exe`，为自包含单文件，目标机器无需安装 .NET 运行时。
+产物位于 `bin/Release/net8.0-windows/win-x64/publish/键鼠工厂.exe`，为自包含单文件，目标机器无需安装 .NET 运行时。
 
 ## 单元测试
 

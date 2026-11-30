@@ -193,6 +193,9 @@ public partial class MainForm : Form
 
     private static int HotkeyStringToVk(string s) => HotkeyFallback.ToVk(s);
 
+    /// <summary>录制时排除的四个热键 VK（含被占用后自动改成的备用键）。</summary>
+    private IEnumerable<int> RecordHotkeys() => HotkeySlots().Select(s => HotkeyStringToVk(s.Key));
+
     /// <summary>四个热键槽位：界面标签名 + 当前生效值（界面上按 Tab 只显示其中一到两个）。</summary>
     private (string Name, string Key)[] HotkeySlots() => new[]
     {

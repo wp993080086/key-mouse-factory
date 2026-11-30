@@ -27,9 +27,9 @@ jobs:
       - name: Publish single-file exe
         run: dotnet publish -c Release -r win-x64 -p:PublishSingleFile=true -p:SelfContained=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
 
-      # 附件统一叫 key-mouse-factory.exe：版本信息由 Release 页面与 tag 承载，不在文件名重复
+      # 附件为「键鼠工厂.exe」：版本信息由 Release 页面与 tag 承载，不在文件名重复
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: bin/Release/net8.0-windows/win-x64/publish/key-mouse-factory.exe
+          files: bin/Release/net8.0-windows/win-x64/publish/键鼠工厂.exe
           generate_release_notes: true

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Xunit;
 
 namespace KeyMouseFactory.Tests;
@@ -76,5 +77,49 @@ public class RecordStoreTests
         Assert.Equal(3840, p.Screen.W);
         var pt = Assert.Single(p.Points);
         Assert.Equal((12, 1, 5, 6), (pt.T, pt.K, pt.X, pt.Y));
+    }
+
+    [Fact]
+    public void KeyboardPointRoundTripsWithVk()
+    {
+        // 键盘点靠 V 存 VK：写出去要带 v 字段，读回来保留，鼠标点的 V 保持 0
+        var profile = new RecordProfile
+        {
+            Id = "kb",
+            Points = new List<RecordPoint>
+            {
+                new() { T = 10, K = RecordKind.Move, X = 100, Y = 200 },
+                new() { T = 20, K = RecordKind.KeyDown, V = 0x41 },
+                new() { T = 80, K = RecordKind.KeyUp, V = 0x41 }
+            }
+        };
+
+        string json = JsonSerializer.Serialize(new RecordFile { Profiles = new() { profile } });
+        Assert.Contains("\"v\":65", json);
+        Assert.Contains("\"version\":2", json);
+
+        var file = JsonSerializer.Deserialize<RecordFile>(json)!;
+        var pts = Assert.Single(file.Profiles).Points;
+        Assert.Equal(3, pts.Count);
+        Assert.Equal(0, pts[0].V);
+        Assert.Equal((RecordKind.KeyDown, 0x41), (pts[1].K, pts[1].V));
+        Assert.Equal((RecordKind.KeyUp, 0x41), (pts[2].K, pts[2].V));
+    }
+
+    [Fact]
+    public void VersionOneFileWithoutVFieldStillLoads()
+    {
+        // 旧方案没有键盘点，也没有 v 字段：反序列化应把 V 留 0，回放只读 T/K/X/Y 照常工作
+        const string json = """
+            {"version":1,"profiles":[{"id":"old","name":"旧方案","createdUtc":"2026-11-01T00:00:00Z",
+            "durationMs":100,"screen":{"x":0,"y":0,"w":1920,"h":1080},
+            "points":[{"t":0,"k":0,"x":10,"y":20},{"t":50,"k":1,"x":10,"y":20}]}]}
+            """;
+
+        var file = JsonSerializer.Deserialize<RecordFile>(json)!;
+        var pts = Assert.Single(file.Profiles).Points;
+        Assert.Equal(2, pts.Count);
+        Assert.All(pts, p => Assert.Equal(0, p.V));
+        Assert.Equal((0, 10, 20), (pts[0].K, pts[0].X, pts[0].Y));
     }
 }

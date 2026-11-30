@@ -41,6 +41,7 @@ internal sealed class MacroPlayer : IDisposable
 
     private readonly object _sync = new();
     private readonly HashSet<int> _pressed = new(); // 当前处于按下状态的鼠标键（VK）
+    private readonly HashSet<int> _pressedKeys = new(); // 当前处于按下状态的键盘键（VK）
     private readonly AutoResetEvent _wake = new(false); // Stop 时叫醒睡在等待上的工作线程
     private readonly PeriodGuard _period = new();       // 1ms 计时精度：申请/归还严格配对，三个引擎共用
     private Thread? _worker;
@@ -123,6 +124,7 @@ internal sealed class MacroPlayer : IDisposable
         try { _worker?.Join(1500); } catch { /* 线程可能尚未启动 */ }
         _worker = null;
         ReleaseAll(); // 兜底：线程已退出但仍有键处于按下状态
+        ReleasePressedKeys();
         _running = false;
     }
 
@@ -173,6 +175,7 @@ internal sealed class MacroPlayer : IDisposable
         finally
         {
             ReleaseAll();
+            ReleasePressedKeys();
             _running = false;
             _period.Set(false);
             if (DryRun) Logger.Info($"[dry] 回放结束：{profile.Name} {loops} 轮 {_sent} 点 {_sw.ElapsedMilliseconds}ms");
@@ -192,6 +195,8 @@ internal sealed class MacroPlayer : IDisposable
         var pts = profile.Points;
         int cx = int.MinValue, cy = int.MinValue; // 上次注入的光标位置（省略重复移动）
         int downVk = 0, downAt = 0;
+        // 键盘按下时刻按 VK 记：多个键可以叠着按（组合键），每个键各自补 20ms 下限
+        var keyDownAt = new Dictionary<int, int>();
 
         for (int i = 0; i < pts.Count; i++)
         {
@@ -252,6 +257,24 @@ internal sealed class MacroPlayer : IDisposable
                     }
                     SendButton(upVk, up: true);
                     break;
+
+                case RecordKind.KeyDown:
+                    int downKey = p.V;
+                    SendKeyEvent(downKey, up: false);
+                    keyDownAt[downKey] = (int)_sw.ElapsedMilliseconds;
+                    break;
+
+                case RecordKind.KeyUp:
+                    int upKey = p.V;
+                    if (keyDownAt.TryGetValue(upKey, out int keyDownTime))
+                    {
+                        // 与鼠标点击同一个 20ms 下限：游戏按帧轮询按键边沿，太短的按下会被整段错过
+                        if ((int)_sw.ElapsedMilliseconds - keyDownTime < MinHoldMs)
+                            WaitUntil(keyDownTime + MinHoldMs);
+                        keyDownAt.Remove(upKey);
+                    }
+                    SendKeyEvent(upKey, up: true);
+                    break;
             }
 
             Volatile.Write(ref _sent, i + 1);
@@ -259,6 +282,7 @@ internal sealed class MacroPlayer : IDisposable
 
         // 一轮结束还有键没抬起（录制被截断）：补一次抬起，避免带到下一轮
         if (downVk != 0) SendButton(downVk, up: true);
+        ReleasePressedKeys();
     }
 
     /// <summary>
@@ -320,13 +344,40 @@ internal sealed class MacroPlayer : IDisposable
         if (!NativeInput.SendMouseButton(vk, up)) MarkBlocked();
     }
 
+    private void SendKeyEvent(int vk, bool up)
+    {
+        lock (_sync)
+        {
+            if (up) _pressedKeys.Remove(vk);
+            else _pressedKeys.Add(vk);
+        }
+        if (DryRun) return;
+        if (!NativeInput.SendKey(vk, up)) MarkBlocked();
+    }
+
+    /// <summary>补发所有仍按着的键盘键，避免回放停在按下那一帧导致卡键。</summary>
+    private void ReleasePressedKeys()
+    {
+        int[] keys;
+        lock (_sync)
+        {
+            keys = _pressedKeys.ToArray();
+            _pressedKeys.Clear();
+        }
+        if (DryRun || keys.Length == 0) return;
+        foreach (var vk in keys)
+        {
+            try { NativeInput.SendKey(vk, up: true); } catch { /* 尽力释放 */ }
+        }
+    }
+
     /// <summary>只在第一次失败时记日志，避免一分钟写几万行。</summary>
     private void MarkBlocked()
     {
         if (_blocked) return;
         _blocked = true;
         Logger.Error("MacroPlayer", new InvalidOperationException(
-            "鼠标注入被系统拦截（SendInput 返回 0）。请以管理员身份运行；若游戏以更高权限启动，注入无法生效。"));
+            "键鼠注入被系统拦截（SendInput 返回 0）。请以管理员身份运行；若游戏以更高权限启动，注入无法生效。"));
     }
 
     private void ReleaseAll()

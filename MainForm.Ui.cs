@@ -343,6 +343,20 @@ public partial class MainForm : Form
         return new Rectangle(rect.X + (rect.Width - w) / 2, 41, w, 3);
     }
 
+    /// <summary>立即切到指定 Tab（无动画）：供录制结束定位等非点击场景复用。</summary>
+    private void ShowTabImmediate(int idx)
+    {
+        if (idx < 0 || idx >= _pages.Length) return;
+        _tabIndex = idx;
+        for (int i = 0; i < _pages.Length; i++)
+            _pages[i].Visible = i == idx;
+        _underlineCurrent = Rectangle.Empty; // 下次重绘时按新 Tab 落位，跳过动画
+        _animT = 1f;
+        tabHeader.Invalidate();
+        RefreshRunCard(); // 与 TabHeader_Click 保持一致，主按钮跟随 Tab
+        SyncHotkeyUI();   // 热键下拉框/标签同步跟随 Tab
+    }
+
     private void TabHeader_Click(object? sender, MouseEventArgs e)
     {
         int idx = HitTab(e.Location);

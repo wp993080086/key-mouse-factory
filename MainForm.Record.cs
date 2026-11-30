@@ -255,6 +255,27 @@ public partial class MainForm : Form
         RefreshRunCard(); // 主按钮可用性依赖"有没有选中方案"
     }
 
+    /// <summary>
+    /// 录完把新方案的名字框滚进可视区并全选，用户直接打字就能改名——
+    /// 否则方案一多新行落在滚动区下方，窗口弹回来也看不到录了什么。
+    /// </summary>
+    private void FocusNewProfileName(string profileId)
+    {
+        int index = _profiles.FindIndex(p => p.Id == profileId);
+        if (index < 0 || index >= _recRowPanels.Count) return;
+
+        int rowTop = index * RecRowH;
+        int offset = recScroll.Offset;
+        if (rowTop + RecRowH > offset + RecListHeight) offset = rowTop + RecRowH - RecListHeight;
+        else if (rowTop < offset) offset = rowTop;
+        recScroll.SetOffset(offset);
+
+        var input = _recRowPanels[index].Controls.OfType<AntInput>().FirstOrDefault();
+        if (input == null) return;
+        input.Inner.Focus();
+        input.Inner.SelectAll();
+    }
+
     /// <summary>单选：点已选中的方案不会取消勾选（等价单选按钮）。</summary>
     private void OnProfileChecked(RecordProfile profile, AntCheckBox chk)
     {
@@ -376,7 +397,9 @@ public partial class MainForm : Form
             overlay.StopRequested += StopRecording;
             overlay.BoundsMoved += () => _recorder?.UpdateExclude(overlay.ExcludeBounds);
             overlay.Show();
-            recorder.Start(overlay.ExcludeBounds); // 悬浮条区域整块排除，点■/拖它都不会进轨迹
+            // 四个热键不进轨迹：否则按 F9 停止的那一下会被录进去，回放时注入 F9 又触发自己的热键
+            recorder.Start(overlay.ExcludeBounds, RecordHotkeys());
+
         }
         catch (Exception ex)
         {
@@ -428,7 +451,9 @@ public partial class MainForm : Form
             _profiles.Add(profile);
             _selectedProfileId = profile.Id; // 录完自动选中，方便直接回放
             SaveProfiles();
+            ShowTabImmediate(TabRecord);
             RebuildRecordList();
+            FocusNewProfileName(profile.Id);
             Logger.Info($"录制完成：{profile.Name} {profile.Summary}");
             trayIcon.ShowBalloonTip(2000, "轨迹录制",
                 $"已保存 {profile.Name}：{profile.Summary}", ToolTipIcon.Info);
