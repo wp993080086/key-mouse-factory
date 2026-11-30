@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-11-30
+
 ### 新增
 
 - **键盘录制与回放**：轨迹录制在鼠标移动、左右中键之外同时记录键盘按键（任意键，不限连按目标键表），回放时按同一时间轴注入，按键按下/抬起都补 20ms 下限以支持组合键叠按；四个程序热键（含自动改键后的备用键）不写进方案，避免按 F9 停止那一下被录进去、回放时又触发自身热键。`recordings.json` 的 `version` 升到 2，旧版 v1 文件没有 `v` 字段仍照常读取
@@ -15,6 +17,10 @@
 
 - **单文件 EXE 改名「键鼠工厂.exe」**：`AssemblyName` 由 `key-mouse-factory` 改为中文，README、构建文档与 Release 上传路径同步；程序内部命名空间、单实例锁名、配置/日志目录不变
 - 程序版本升到 `1.5.0`（Tab 栏、关于窗口、配置写盘的版本号由此动态派生）
+
+### 修复
+
+- **Tab 切换卡顿与残影**：三个页面叠放、每页约 40 个自绘子控件，切页时逐条 `WM_PAINT` 加上透明背景逐层透出中间态，观感是掉帧与残影。现开启窗体级 `WS_EX_COMPOSITED` 整窗离屏合成，并把页面 `Visible` 切换与按钮、热键区重排合并为一次布局，切页只看到最终画面
 
 ## [1.4.0] - 2026-11-26
 
@@ -169,7 +175,8 @@
 - `F6` 单键开关热键、托盘运行
 - 配置持久化（`config.json`，无写权限自动回退 `%APPDATA%`）与错误日志（`error.log`）
 
-[Unreleased]: https://github.com/wp993080086/key-mouse-factory/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/wp993080086/key-mouse-factory/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/wp993080086/key-mouse-factory/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/wp993080086/key-mouse-factory/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/wp993080086/key-mouse-factory/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/wp993080086/key-mouse-factory/compare/v1.1.0...v1.2.0
